@@ -40,6 +40,9 @@ package dugum
 // hash/crc32, sync. Hazır veritabanı kütüphanesi kullanılamaz.
 
 import (
+	"encoding/binary"
+	"hash/crc32"
+
 	"vektordeposu/vektor" // Sonuc
 )
 
@@ -78,4 +81,17 @@ func (d *DiskDepo) Sayi() int {
 func (d *DiskDepo) Kapat() error {
 	// TODO: munmap, close
 	return nil
+}
+
+func kayitYap(id uint64, metin string) []byte {
+	m := []byte(metin)
+	b := make([]byte, 16+len(m))
+
+binary.LittleEndian.PutUint64(b[0:8], id)
+binary.LittleEndian.PutUint32(b[8:12], uint32(len(m)))
+binary.LittleEndian.PutUint32(b[12:16], crc32.ChecksumIEEE(m))
+	copy(b[16:],m)
+	return b
+
+
 }
