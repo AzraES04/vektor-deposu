@@ -52,6 +52,8 @@ type DiskDepo struct {
 	klasor string
 	metinDosya  *os.File
 	vektorDosya *os.File
+	ofset       map[uint64]int64 // id → metin.dat'taki yeri
+	metinSon    int64  
 	// TODO: açık dosyalar, id → ofset haritası, mmap edilmiş bölge, kilitler...
 }
 
@@ -71,11 +73,16 @@ func AcDiskDepo(klasor string) (*DiskDepo, error) {
 		}
 
 
-	return &DiskDepo{klasor: klasor, metinDosya: m, vektorDosya: v}, nil
+	return &DiskDepo{klasor: klasor, metinDosya: m, vektorDosya: v}, 
+	ofset: map[uint64]int64{}}, nil
 	
 }
 
 func (d *DiskDepo) Kaydet(id uint64, metin string, v []byte) error {
+		_, varMi := d.ofset[id]
+	if varMi {
+		return nil
+	}
 	kayit := kayitYap(id, metin)
 	_, err :=
 d.metinDosya.Write(kayit)
@@ -100,6 +107,8 @@ if err != nil {
 	if err != nil {
 		return err
 	}
+	d.ofset[id] = d.metinSon
+	d.metinSon += int64(len(kayit))
 	return nil
 }
 
@@ -114,8 +123,7 @@ func (d *DiskDepo) Ara(sorgu []float32, k int) ([]vektor.Sonuc, error) {
 }
 
 func (d *DiskDepo) Sayi() int {
-	// TODO
-	return 0
+		return len(d.ofset)
 }
 
 func (d *DiskDepo) Kapat() error {
