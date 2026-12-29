@@ -42,25 +42,65 @@ package dugum
 import (
 	"encoding/binary"
 	"hash/crc32"
+	"os"
+	"path/filepath"
 
 	"vektordeposu/vektor" // Sonuc
 )
 
 type DiskDepo struct {
 	klasor string
+	metinDosya  *os.File
+	vektorDosya *os.File
 	// TODO: açık dosyalar, id → ofset haritası, mmap edilmiş bölge, kilitler...
 }
 
 // AcDiskDepo, klasördeki dosyaları açmakta (yoksa oluşturmakta), kurtarma
 // adımlarını uygulamakta ve depoyu kullanıma hazırlamaktadır.
 func AcDiskDepo(klasor string) (*DiskDepo, error) {
-	// TODO
-	return nil, ErrYapilmadi
+		m, err := os.OpenFile(filepath.Join(klasor, "metin.dat"), os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644)
+	if err != nil {
+		return nil, err
+	}
+
+		v, err :=
+	os.OpenFile(filepath.Join(klasor,"vektor.dat"),
+	os.O_RDWR|os.O_CREATE|os.O_APPEND,0o644)
+		if err != nil{
+			return nil, err
+		}
+
+
+	return &DiskDepo{klasor: klasor, metinDosya: m, vektorDosya: v}, nil
+	
 }
 
 func (d *DiskDepo) Kaydet(id uint64, metin string, v []byte) error {
-	// TODO
-	return ErrYapilmadi
+	kayit := kayitYap(id, metin)
+	_, err :=
+d.metinDosya.Write(kayit)
+if err != nil {
+		return err
+	}
+
+	err = d.metinDosya.Sync() // diske ulaştığından emin ol
+	if err != nil {
+		return err
+	}
+	vk := make([]byte, 8+len(v))
+	binary.LittleEndian.PutUint64(vk[0:8], id)
+	copy(vk[8:], v)
+
+	_, err = d.vektorDosya.Write(vk)
+	if err != nil {
+		return err
+	}
+
+	err = d.vektorDosya.Sync()
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (d *DiskDepo) Getir(id uint64) (string, bool, error) {
